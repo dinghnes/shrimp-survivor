@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>暴走小蝦米：江湖生存戰</title>
+<title>西寧國小小勇士大冒險</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#0d1526;color:#f5eeda;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
@@ -21,6 +21,10 @@
   .overlay p{max-width:560px;line-height:1.7;color:#e8e0c8;margin-bottom:8px;font-size:clamp(14px,2.5vw,17px)}
   .btn{pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#ffb03a,#e07b1f);color:#fff;border:2px solid #ffe1a1;border-radius:12px;padding:12px 34px;font-size:20px;font-weight:700;margin-top:14px;box-shadow:0 4px 0 #7a3b12}
   .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3b12}
+  .chars{display:flex;gap:14px;margin-top:10px}
+  .charBtn{pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.07);border:3px solid rgba(255,255,255,.25);border-radius:16px;padding:12px 22px;font-size:18px;color:#f5eeda}
+  .charBtn .big{font-size:52px;display:block}
+  .charBtn.sel{border-color:#ffd76a;background:rgba(255,215,106,.16);box-shadow:0 0 14px rgba(255,215,106,.45)}
   .hidden{display:none!important}
   #cards{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:16px;max-width:900px}
   .card{pointer-events:auto;cursor:pointer;width:230px;background:linear-gradient(180deg,#23355c,#16233f);border:2px solid #d4a94e;border-radius:16px;padding:18px 14px;text-align:center;transition:transform .12s}
@@ -43,29 +47,34 @@
     <div class="chip">⏱️ <span id="time">0:00</span></div>
     <div class="chip">⭐ 等級 <span id="level">1</span></div>
     <div class="chip">💥 擊退 <span id="kills">0</span></div>
-    <div class="chip">🦐 秘籍 <span id="skills">劍氣 Lv1</span></div>
+    <div class="chip">📜 秘籍 <span id="skills">劍氣 Lv1</span></div>
   </div>
   <div id="warn">☠️ 魔王出現！</div>
   <div id="hpbarWrap"><div id="hpbar"></div><div id="hptext">HP 100 / 100</div></div>
   <div id="joy"><div id="stick"></div></div>
 
   <div class="overlay" id="startScreen">
-    <h1>🦐 暴走小蝦米</h1>
-    <p><b>江湖生存戰</b> — 你是一隻懷揣祖傳秘籍的小蝦米，各大門派的追兵從四面八方湧來！</p>
-    <p>🖱️ 用 <b>WASD / 方向鍵</b> 移動（手機用左下搖桿），武器會自動出招。<br>
-    打倒追兵撿 <b>🟢 經驗珠</b> 升級，每次升級可三選一學新秘籍：劍氣、飛鏢、火球、旋風斬…<br>
-    活得越久，追兵越多越強，每 60 秒還有一隻 <b>魔王</b>！撐滿 <b>5 分鐘</b> 就能退隱江湖、大獲全勝！</p>
-    <button class="btn" id="startBtn">⚔️ 開始闖江湖</button>
+    <h1>🏫 西寧國小小勇士大冒險</h1>
+    <p><b>臺中市清水區西寧國小</b> — 搗蛋怪大軍入侵校園了！選好你的角色，當西寧小勇士守護學校！</p>
+    <p>先選你的角色：</p>
+    <div class="chars">
+      <button class="charBtn sel" id="charBoy"><span class="big">👦</span>男生</button>
+      <button class="charBtn" id="charGirl"><span class="big">👧</span>女生</button>
+    </div>
+    <p style="margin-top:14px">🖱️ 用 <b>WASD / 方向鍵</b> 移動（手機用左下搖桿），武器會自動出招。<br>
+    打倒搗蛋怪撿 <b>🟢 經驗珠</b> 升級，每次升級可三選一學新秘籍：劍氣、飛鏢、火球、旋風斬…<br>
+    活得越久，搗蛋怪越多越強，每 60 秒還有一隻 <b>大魔王</b>！撐滿 <b>5 分鐘</b> 就守護成功、大獲全勝！</p>
+    <button class="btn" id="startBtn">⚔️ 開始守護西寧</button>
   </div>
 
   <div class="overlay hidden" id="levelUpScreen">
     <h1>📜 選擇一本秘籍</h1>
-    <p>小蝦米升級了！選一本武功來變強：</p>
+    <p>小勇士升級了！選一本武功來變強：</p>
     <div id="cards"></div>
   </div>
 
   <div class="overlay hidden" id="endScreen">
-    <h1 id="endTitle">🏆 退隱江湖！</h1>
+    <h1 id="endTitle">🏆 守護成功！</h1>
     <p id="endStats"></p>
     <button class="btn" id="againBtn">🔄 再戰江湖</button>
   </div>
@@ -95,11 +104,12 @@ const SKILLS = {
 };
 
 // ---------- 遊戲狀態 ----------
+let selectedChar = '👦';
 let S = null;
 function newGame(){
   return {
     t:0, running:true, over:false, kills:0,
-    player:{x:W/2, y:H/2, r:18, hp:100, maxhp:100, speed:235},
+    player:{x:W/2, y:H/2, r:18, hp:100, maxhp:100, speed:235, emoji:selectedChar},
     level:1, xp:0, xpNext:5,
     skills:{sword:1}, cooldowns:{sword:0, dart:0, fire:0},
     enemies:[], shots:[], gems:[], texts:[], parts:[],
@@ -148,10 +158,10 @@ function spawnEnemy(boss){
     $('warn').style.opacity = 1; setTimeout(()=>$('warn').style.opacity=0, 2200);
   } else {
     const kinds = [
-      {emoji:'🥷', hp:18, speed:78, dmg:8,  r:16, xp:1},
+      {emoji:'👾', hp:18, speed:78, dmg:8,  r:16, xp:1},
       {emoji:'🐗', hp:30, speed:58, dmg:12, r:18, xp:2},
-      {emoji:'💀', hp:12, speed:105,dmg:6,  r:15, xp:1},
-      {emoji:'🐺', hp:24, speed:92, dmg:10, r:17, xp:2},
+      {emoji:'👻', hp:12, speed:105,dmg:6,  r:15, xp:1},
+      {emoji:'🦠', hp:24, speed:92, dmg:10, r:17, xp:2},
     ];
     const k = kinds[Math.floor(rand(0, Math.min(kinds.length, 2+Math.floor(mins))))] || kinds[0];
     const scale = 1 + mins*0.35;
@@ -355,7 +365,7 @@ function draw(){
   }
   // 玩家
   ctx.font='38px serif'; ctx.textAlign='center';
-  ctx.fillText('🦐', p.x, p.y+13);
+  ctx.fillText(p.emoji, p.x, p.y+13);
   ctx.font='20px serif'; ctx.fillText('⚔️', p.x+20, p.y-14);
   // 粒子與浮字
   for(const pt of S.parts){ ctx.globalAlpha=Math.max(0,pt.life*1.6); ctx.fillStyle=pt.color; ctx.beginPath(); ctx.arc(pt.x,pt.y,3.4,0,7); ctx.fill(); }
@@ -379,8 +389,8 @@ function updateHUD(){
 }
 function endGame(win){
   if(S.over) return; S.over = true; S.running = false;
-  $('endTitle').textContent = win ? '🏆 大獲全勝，退隱江湖！' : '💥 小蝦米倒下了…';
-  $('endStats').innerHTML = `你撐了 <b>${fmt(S.t)}</b>，等級 <b>${S.level}</b>，一共擊退 <b>${S.kills}</b> 名追兵` + (S.bossCount?`，打過 <b>${S.bossCount}</b> 次魔王來襲`:'') + (win ? '<br>江湖從此恢復平靜，小蝦米過著逍遙的日子 🦐🌸' : '<br>沒關係，練好秘籍再回來報仇！');
+  $('endTitle').textContent = win ? '🏆 大獲全勝，西寧守護成功！' : '💥 小勇士倒下了…';
+  $('endStats').innerHTML = `你撐了 <b>${fmt(S.t)}</b>，等級 <b>${S.level}</b>，一共擊退 <b>${S.kills}</b> 隻搗蛋怪` + (S.bossCount?`，打過 <b>${S.bossCount}</b> 次魔王來襲`:'') + (win ? '<br>校園恢復平靜，西寧國小的小勇士最棒了 🏫🌸' : '<br>沒關係，練好秘籍再回來守護西寧！');
   $('endScreen').classList.remove('hidden');
 }
 let last = 0;
@@ -392,6 +402,13 @@ function loop(ts){
 }
 requestAnimationFrame(loop);
 
+function pickChar(emoji, btnId){
+  selectedChar = emoji;
+  $('charBoy').classList.toggle('sel', btnId==='charBoy');
+  $('charGirl').classList.toggle('sel', btnId==='charGirl');
+}
+$('charBoy').onclick = ()=>pickChar('👦','charBoy');
+$('charGirl').onclick = ()=>pickChar('👧','charGirl');
 $('startBtn').onclick = ()=>{ $('startScreen').classList.add('hidden'); S = newGame(); updateHUD(); $('xpbar').style.width='0%'; };
 $('againBtn').onclick = ()=>{ $('endScreen').classList.add('hidden'); S = newGame(); updateHUD(); $('xpbar').style.width='0%'; };
 </script>
