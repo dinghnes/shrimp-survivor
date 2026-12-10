@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>暴走小蝦米：江湖生存戰</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0d1526;color:#f5eeda;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  #wrap{position:relative;width:100vw;height:100vh}
+  canvas{display:block;width:100%;height:100%;background:#16233f}
+  .hud{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none;z-index:5}
+  .chip{background:rgba(0,0,0,.55);border:1px solid #d4a94e;border-radius:999px;padding:6px 12px;font-size:15px}
+  #xpbarWrap{position:absolute;top:0;left:0;right:0;height:10px;background:rgba(0,0,0,.5);z-index:6}
+  #xpbar{height:100%;width:0%;background:linear-gradient(90deg,#37d67a,#aef29a);transition:width .2s}
+  #hpbarWrap{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:min(520px,80vw);height:18px;background:rgba(0,0,0,.6);border:1px solid #d4a94e;border-radius:999px;overflow:hidden;z-index:5}
+  #hpbar{height:100%;width:100%;background:linear-gradient(90deg,#e8452c,#ff8a5c)}
+  #hptext{position:absolute;inset:0;text-align:center;font-size:12px;line-height:18px;color:#fff;text-shadow:0 1px 2px #000}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,8,18,.82);z-index:10;text-align:center;padding:20px}
+  .overlay h1{font-size:clamp(28px,6vw,52px);color:#ffd76a;letter-spacing:2px;margin-bottom:10px;text-shadow:0 3px 0 #7a3b12}
+  .overlay p{max-width:560px;line-height:1.7;color:#e8e0c8;margin-bottom:8px;font-size:clamp(14px,2.5vw,17px)}
+  .btn{pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#ffb03a,#e07b1f);color:#fff;border:2px solid #ffe1a1;border-radius:12px;padding:12px 34px;font-size:20px;font-weight:700;margin-top:14px;box-shadow:0 4px 0 #7a3b12}
+  .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3b12}
+  .hidden{display:none!important}
+  #cards{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:16px;max-width:900px}
+  .card{pointer-events:auto;cursor:pointer;width:230px;background:linear-gradient(180deg,#23355c,#16233f);border:2px solid #d4a94e;border-radius:16px;padding:18px 14px;text-align:center;transition:transform .12s}
+  .card:hover{transform:translateY(-4px) scale(1.03);border-color:#ffd76a}
+  .card .icon{font-size:44px}
+  .card h3{color:#ffd76a;margin:8px 0;font-size:19px}
+  .card p{font-size:14px;color:#cfd8ec;line-height:1.55;margin:0}
+  .card .lv{font-size:12px;color:#8fe388;margin-top:6px}
+  #joy{position:absolute;bottom:70px;left:24px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);z-index:7;display:none}
+  #stick{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,215,106,.8)}
+  @media (pointer:coarse){#joy{display:block}}
+  #warn{position:absolute;top:56px;left:50%;transform:translateX(-50%);color:#ff6b5e;font-size:22px;font-weight:700;text-shadow:0 2px 4px #000;z-index:6;opacity:0;transition:opacity .3s;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+  <div id="xpbarWrap"><div id="xpbar"></div></div>
+  <div class="hud">
+    <div class="chip">⏱️ <span id="time">0:00</span></div>
+    <div class="chip">⭐ 等級 <span id="level">1</span></div>
+    <div class="chip">💥 擊退 <span id="kills">0</span></div>
+    <div class="chip">🦐 秘籍 <span id="skills">劍氣 Lv1</span></div>
+  </div>
+  <div id="warn">☠️ 魔王出現！</div>
+  <div id="hpbarWrap"><div id="hpbar"></div><div id="hptext">HP 100 / 100</div></div>
+  <div id="joy"><div id="stick"></div></div>
+
+  <div class="overlay" id="startScreen">
+    <h1>🦐 暴走小蝦米</h1>
+    <p><b>江湖生存戰</b> — 你是一隻懷揣祖傳秘籍的小蝦米，各大門派的追兵從四面八方湧來！</p>
+    <p>🖱️ 用 <b>WASD / 方向鍵</b> 移動（手機用左下搖桿），武器會自動出招。<br>
+    打倒追兵撿 <b>🟢 經驗珠</b> 升級，每次升級可三選一學新秘籍：劍氣、飛鏢、火球、旋風斬…<br>
+    活得越久，追兵越多越強，每 60 秒還有一隻 <b>魔王</b>！撐滿 <b>5 分鐘</b> 就能退隱江湖、大獲全勝！</p>
+    <button class="btn" id="startBtn">⚔️ 開始闖江湖</button>
+  </div>
+
+  <div class="overlay hidden" id="levelUpScreen">
+    <h1>📜 選擇一本秘籍</h1>
+    <p>小蝦米升級了！選一本武功來變強：</p>
+    <div id="cards"></div>
+  </div>
+
+  <div class="overlay hidden" id="endScreen">
+    <h1 id="endTitle">🏆 退隱江湖！</h1>
+    <p id="endStats"></p>
+    <button class="btn" id="againBtn">🔄 再戰江湖</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0;
+function resize(){ W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+const $ = id => document.getElementById(id);
+const rand = (a,b)=>a+Math.random()*(b-a);
+const dist2 = (a,b)=>{const dx=a.x-b.x, dy=a.y-b.y; return dx*dx+dy*dy;};
+
+// ---------- 秘籍定義 ----------
+const SKILLS = {
+  sword:  {name:'劍氣縱橫', icon:'🗡️', desc:'自動朝最近的追兵發射劍氣', max:5},
+  dart:   {name:'漫天飛鏢', icon:'🎯', desc:'同時朝四面八方射出飛鏢', max:5},
+  fire:   {name:'烈火掌',   icon:'🔥', desc:'發射會爆炸的火球，範圍傷害', max:5},
+  spin:   {name:'旋風斬',   icon:'🌀', desc:'身邊出現旋轉劍圈，碰到就扣血', max:5},
+  speed:  {name:'凌波微步', icon:'👟', desc:'移動速度 +15%，更好閃避', max:5},
+  heart:  {name:'九陽神功', icon:'❤️', desc:'最大 HP +25 並立刻回滿 30', max:5},
+  magnet: {name:'乾坤吸星', icon:'🧲', desc:'撿經驗珠的範圍變大', max:5},
+};
+
+// ---------- 遊戲狀態 ----------
+let S = null;
+function newGame(){
+  return {
+    t:0, running:true, over:false, kills:0,
+    player:{x:W/2, y:H/2, r:18, hp:100, maxhp:100, speed:235},
+    level:1, xp:0, xpNext:5,
+    skills:{sword:1}, cooldowns:{sword:0, dart:0, fire:0},
+    enemies:[], shots:[], gems:[], texts:[], parts:[],
+    spawnTimer:0, bossTimer:60, bossCount:0, shake:0,
+  };
+}
+
+// ---------- 輸入 ----------
+const keys = {};
+window.addEventListener('keydown', e=>{ keys[e.key.toLowerCase()] = true; });
+window.addEventListener('keyup',   e=>{ keys[e.key.toLowerCase()] = false; });
+let joyVec = {x:0, y:0};
+(function(){
+  const joy = $('joy'), stick = $('stick'); let active = false;
+  function setStick(dx,dy){ stick.style.left = (35+dx*32)+'px'; stick.style.top = (35+dy*32)+'px'; }
+  joy.addEventListener('touchstart', e=>{ active = true; move(e); }, {passive:false});
+  joy.addEventListener('touchmove',  e=>{ if(active) move(e); }, {passive:false});
+  joy.addEventListener('touchend',   ()=>{ active=false; joyVec={x:0,y:0}; setStick(0,0); });
+  function move(e){
+    e.preventDefault();
+    const r = joy.getBoundingClientRect(), t = e.touches[0];
+    let dx = (t.clientX-(r.left+60))/45, dy = (t.clientY-(r.top+60))/45;
+    const m = Math.hypot(dx,dy); if(m>1){ dx/=m; dy/=m; }
+    joyVec = {x:dx, y:dy}; setStick(dx,dy);
+  }
+})();
+
+function moveInput(){
+  let x = joyVec.x, y = joyVec.y;
+  if(keys['w']||keys['arrowup']) y -= 1;
+  if(keys['s']||keys['arrowdown']) y += 1;
+  if(keys['a']||keys['arrowleft']) x -= 1;
+  if(keys['d']||keys['arrowright']) x += 1;
+  const m = Math.hypot(x,y); if(m>1){ x/=m; y/=m; }
+  return {x, y};
+}
+
+// ---------- 生成 ----------
+function spawnEnemy(boss){
+  const side = Math.floor(rand(0,4)); let x, y;
+  if(side===0){ x=rand(0,W); y=-40; } else if(side===1){ x=rand(0,W); y=H+40; }
+  else if(side===2){ x=-40; y=rand(0,H); } else { x=W+40; y=rand(0,H); }
+  const mins = S.t/60;
+  if(boss){
+    S.enemies.push({x,y,r:44,hp:320+mins*120,maxhp:320+mins*120,speed:62, dmg:20, boss:true, xp:20, emoji:'👹'});
+    $('warn').style.opacity = 1; setTimeout(()=>$('warn').style.opacity=0, 2200);
+  } else {
+    const kinds = [
+      {emoji:'🥷', hp:18, speed:78, dmg:8,  r:16, xp:1},
+      {emoji:'🐗', hp:30, speed:58, dmg:12, r:18, xp:2},
+      {emoji:'💀', hp:12, speed:105,dmg:6,  r:15, xp:1},
+      {emoji:'🐺', hp:24, speed:92, dmg:10, r:17, xp:2},
+    ];
+    const k = kinds[Math.floor(rand(0, Math.min(kinds.length, 2+Math.floor(mins))))] || kinds[0];
+    const scale = 1 + mins*0.35;
+    S.enemies.push({x, y, r:k.r, hp:k.hp*scale, maxhp:k.hp*scale, speed:k.speed*rand(.85,1.15), dmg:k.dmg, boss:false, xp:k.xp, emoji:k.emoji});
+  }
+}
+
+function fireShot(kind, angle, speed, dmg, r, color, pierce){
+  S.shots.push({x:S.player.x, y:S.player.y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, dmg, r, color, kind, pierce:pierce||0, life:1.6, spin:0});
+}
+function nearestEnemy(){
+  let best=null, bd=1e18;
+  for(const e of S.enemies){ const d=dist2(S.player,e); if(d<bd){bd=d;best=e;} }
+  return best;
+}
+
+// ---------- 升級 ----------
+function gainXP(n){
+  S.xp += n;
+  while(S.xp >= S.xpNext){
+    S.xp -= S.xpNext; S.level++;
+    S.xpNext = Math.floor(S.xpNext*1.45)+3;
+    showLevelUp();
+  }
+  $('xpbar').style.width = (S.xp/S.xpNext*100)+'%';
+}
+function showLevelUp(){
+  S.running = false;
+  const pool = Object.keys(SKILLS).filter(k => (S.skills[k]||0) < SKILLS[k].max);
+  const picks = [];
+  while(picks.length < Math.min(3, pool.length)){
+    const k = pool[Math.floor(rand(0, pool.length))];
+    if(!picks.includes(k)) picks.push(k);
+  }
+  if(picks.length===0){ S.running = true; return; }
+  $('cards').innerHTML = '';
+  for(const k of picks){
+    const sk = SKILLS[k], cur = S.skills[k]||0;
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `<div class="icon">${sk.icon}</div><h3>${sk.name}</h3><p>${sk.desc}</p><div class="lv">${cur===0?'✨ 新秘籍！':'升級到 Lv'+(cur+1)+' / '+sk.max}</div>`;
+    div.onclick = ()=>{ applySkill(k); $('levelUpScreen').classList.add('hidden'); S.running = true; };
+    $('cards').appendChild(div);
+  }
+  $('levelUpScreen').classList.remove('hidden');
+  updateHUD();
+}
+function applySkill(k){
+  S.skills[k] = (S.skills[k]||0)+1;
+  if(k==='speed') S.player.speed *= 1.15;
+  if(k==='heart'){ S.player.maxhp += 25; S.player.hp = Math.min(S.player.maxhp, S.player.hp+30); }
+  updateHUD();
+}
+
+// ---------- 更新 ----------
+function update(dt){
+  S.t += dt;
+  if(S.t >= 300) return endGame(true);
+  const mv = moveInput(), p = S.player;
+  p.x = Math.max(p.r, Math.min(W-p.r, p.x + mv.x*p.speed*dt));
+  p.y = Math.max(p.r, Math.min(H-p.r, p.y + mv.y*p.speed*dt));
+
+  // 生成追兵：時間越久越密
+  S.spawnTimer -= dt;
+  const interval = Math.max(0.28, 1.15 - S.t*0.0032);
+  if(S.spawnTimer <= 0){ spawnEnemy(false); S.spawnTimer = interval; }
+  S.bossTimer -= dt;
+  if(S.bossTimer <= 0){ spawnEnemy(true); S.bossCount++; S.bossTimer = 60; }
+
+  // 武器冷卻
+  const cd = S.cooldowns;
+  if(S.skills.sword){
+    cd.sword -= dt;
+    if(cd.sword<=0){
+      const e = nearestEnemy();
+      if(e){ const lv=S.skills.sword; fireShot('sword', Math.atan2(e.y-p.y, e.x-p.x), 520, 12+lv*5, 7, '#ffe98a', lv>=4?1:0); cd.sword = Math.max(.22, .62-lv*.07); }
+      else cd.sword = .12;
+    }
+  }
+  if(S.skills.dart){
+    cd.dart -= dt;
+    if(cd.dart<=0){
+      const lv=S.skills.dart, n=4+lv*2;
+      for(let i=0;i<n;i++) fireShot('dart', (Math.PI*2/n)*i + S.t, 460, 8+lv*4, 5, '#9ad1ff', 0);
+      cd.dart = Math.max(.7, 1.7-lv*.18);
+    }
+  }
+  if(S.skills.fire){
+    cd.fire -= dt;
+    if(cd.fire<=0){
+      const e = nearestEnemy();
+      if(e){ const lv=S.skills.fire; fireShot('fire', Math.atan2(e.y-p.y, e.x-p.x), 400, 16+lv*7, 11, '#ff8a5c', 0); cd.fire = Math.max(.6, 1.5-lv*.15); }
+      else cd.fire = .15;
+    }
+  }
+
+  // 子彈
+  for(const s of S.shots){
+    s.x += s.vx*dt; s.y += s.vy*dt; s.life -= dt; s.spin += dt*14;
+    for(const e of S.enemies){
+      if(e.hp<=0) continue;
+      const rr = (s.r+e.r);
+      if(Math.abs(s.x-e.x)<rr && Math.abs(s.y-e.y)<rr && dist2(s,e) < rr*rr){
+        if(s.kind==='fire'){
+          for(const e2 of S.enemies){ if(dist2(s,e2) < 95*95) hurt(e2, s.dmg); }
+          burst(s.x, s.y, '#ff8a5c', 12);
+        } else hurt(e, s.dmg);
+        if(s.pierce>0) s.pierce--; else s.life = 0;
+        break;
+      }
+    }
+  }
+  S.shots = S.shots.filter(s=>s.life>0 && s.x>-60 && s.x<W+60 && s.y>-60 && s.y<H+60);
+
+  // 旋風斬
+  if(S.skills.spin){
+    const lv = S.skills.spin, R = 62+lv*10;
+    for(const e of S.enemies){
+      if(dist2(p,e) < (R+e.r)*(R+e.r)){ e._spinCd = (e._spinCd||0)-dt; if(e._spinCd<=0){ hurt(e, 6+lv*4); e._spinCd = .35; } }
+    }
+  }
+
+  // 敵人
+  const magnetR = 70 + (S.skills.magnet||0)*45;
+  for(const e of S.enemies){
+    const a = Math.atan2(p.y-e.y, p.x-e.x);
+    e.x += Math.cos(a)*e.speed*dt; e.y += Math.sin(a)*e.speed*dt;
+    const rr = e.r + p.r;
+    if(dist2(e,p) < rr*rr){
+      e._hitCd = (e._hitCd||0)-dt;
+      if(e._hitCd<=0){ p.hp -= e.dmg; e._hitCd = .6; S.shake = 6; addText(p.x, p.y-30, '-'+e.dmg, '#ff6b5e'); if(p.hp<=0){ p.hp=0; updateHUD(); return endGame(false); } }
+    }
+  }
+  S.enemies = S.enemies.filter(e=>e.hp>0);
+
+  // 經驗珠
+  for(const g of S.gems){
+    const d = Math.sqrt(dist2(p,g));
+    if(d < magnetR){ g.x += (p.x-g.x)/d*320*dt; g.y += (p.y-g.y)/d*320*dt; }
+    if(d < p.r+12){ g.got = true; gainXP(g.v); }
+  }
+  S.gems = S.gems.filter(g=>!g.got);
+
+  for(const t of S.texts){ t.y -= 42*dt; t.life -= dt; }
+  S.texts = S.texts.filter(t=>t.life>0);
+  for(const pt of S.parts){ pt.x += pt.vx*dt; pt.y += pt.vy*dt; pt.life -= dt; }
+  S.parts = S.parts.filter(pt=>pt.life>0);
+  if(S.shake>0) S.shake = Math.max(0, S.shake - dt*22);
+  updateHUD();
+}
+function hurt(e, dmg){
+  e.hp -= dmg; addText(e.x, e.y-e.r-6, Math.round(dmg), '#fff');
+  if(e.hp<=0 && !e._dead){
+    e._dead = true; S.kills++;
+    S.gems.push({x:e.x, y:e.y, v:e.xp});
+    burst(e.x, e.y, e.boss?'#ffd76a':'#7be495', e.boss?26:7);
+    if(e.boss) addText(e.x, e.y-50, '魔王擊破！', '#ffd76a');
+  }
+}
+function burst(x,y,color,n){ for(let i=0;i<n;i++){ const a=rand(0,Math.PI*2), sp=rand(40,190); S.parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:rand(.3,.7),color}); } }
+function addText(x,y,str,color){ S.texts.push({x,y,str,color,life:.8}); }
+
+// ---------- 繪圖 ----------
+function draw(){
+  ctx.save();
+  if(S && S.shake>0) ctx.translate(rand(-S.shake,S.shake), rand(-S.shake,S.shake));
+  // 草地格線
+  ctx.fillStyle = '#16233f'; ctx.fillRect(-10,-10,W+20,H+20);
+  ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1;
+  const grid = 64, ox = S ? -(S.t*8 % grid) : 0;
+  for(let x=ox; x<W; x+=grid){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=0; y<H; y+=grid){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  if(!S){ ctx.restore(); return; }
+  const p = S.player;
+  // 經驗珠
+  for(const g of S.gems){ ctx.font='15px serif'; ctx.textAlign='center'; ctx.fillText('🟢', g.x, g.y+5); }
+  // 旋風斬圈
+  if(S.skills.spin){
+    const lv=S.skills.spin, R=62+lv*10;
+    ctx.strokeStyle='rgba(140,220,255,.55)'; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(p.x,p.y,R, S.t*6, S.t*6+4.4); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x,p.y,R, S.t*6+Math.PI, S.t*6+Math.PI+4.4); ctx.stroke();
+  }
+  // 子彈
+  for(const s of S.shots){
+    ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(s.spin);
+    ctx.font = (s.r*2.4)+'px serif'; ctx.textAlign='center';
+    ctx.fillText(s.kind==='fire'?'🔥':(s.kind==='dart'?'✦':'🗡️'), 0, s.r);
+    ctx.restore();
+  }
+  // 敵人
+  for(const e of S.enemies){
+    ctx.font = (e.r*2)+'px serif'; ctx.textAlign='center';
+    ctx.fillText(e.emoji, e.x, e.y+e.r*.7);
+    if(e.hp < e.maxhp){
+      const w = e.r*2;
+      ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(e.x-e.r, e.y-e.r-10, w, 5);
+      ctx.fillStyle = e.boss ? '#ffd76a' : '#e8452c';
+      ctx.fillRect(e.x-e.r, e.y-e.r-10, w*Math.max(0,e.hp/e.maxhp), 5);
+    }
+  }
+  // 玩家
+  ctx.font='38px serif'; ctx.textAlign='center';
+  ctx.fillText('🦐', p.x, p.y+13);
+  ctx.font='20px serif'; ctx.fillText('⚔️', p.x+20, p.y-14);
+  // 粒子與浮字
+  for(const pt of S.parts){ ctx.globalAlpha=Math.max(0,pt.life*1.6); ctx.fillStyle=pt.color; ctx.beginPath(); ctx.arc(pt.x,pt.y,3.4,0,7); ctx.fill(); }
+  ctx.globalAlpha=1;
+  ctx.font='bold 14px sans-serif';
+  for(const t of S.texts){ ctx.globalAlpha=Math.max(0,t.life); ctx.fillStyle=t.color; ctx.fillText(t.str, t.x, t.y); }
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
+// ---------- HUD / 流程 ----------
+function fmt(t){ return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'); }
+function updateHUD(){
+  if(!S) return;
+  $('time').textContent = fmt(S.t);
+  $('level').textContent = S.level;
+  $('kills').textContent = S.kills;
+  $('skills').textContent = Object.keys(S.skills).map(k=>SKILLS[k].name.replace(/縱橫|微步|神功|吸星/,'')+' Lv'+S.skills[k]).join('、');
+  $('hpbar').style.width = (S.player.hp/S.player.maxhp*100)+'%';
+  $('hptext').textContent = 'HP '+Math.ceil(S.player.hp)+' / '+S.player.maxhp;
+}
+function endGame(win){
+  if(S.over) return; S.over = true; S.running = false;
+  $('endTitle').textContent = win ? '🏆 大獲全勝，退隱江湖！' : '💥 小蝦米倒下了…';
+  $('endStats').innerHTML = `你撐了 <b>${fmt(S.t)}</b>，等級 <b>${S.level}</b>，一共擊退 <b>${S.kills}</b> 名追兵` + (S.bossCount?`，打過 <b>${S.bossCount}</b> 次魔王來襲`:'') + (win ? '<br>江湖從此恢復平靜，小蝦米過著逍遙的日子 🦐🌸' : '<br>沒關係，練好秘籍再回來報仇！');
+  $('endScreen').classList.remove('hidden');
+}
+let last = 0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, (ts-last)/1000 || 0); last = ts;
+  if(S && S.running && !S.over) update(dt);
+  draw();
+}
+requestAnimationFrame(loop);
+
+$('startBtn').onclick = ()=>{ $('startScreen').classList.add('hidden'); S = newGame(); updateHUD(); $('xpbar').style.width='0%'; };
+$('againBtn').onclick = ()=>{ $('endScreen').classList.add('hidden'); S = newGame(); updateHUD(); $('xpbar').style.width='0%'; };
+</script>
+</body>
+</html>
